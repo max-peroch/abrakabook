@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        run: ./test.sh
+
+      - name: Build and package
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          # A tag like v1.2.0 sets the app's version; manual runs keep Info.plist's.
+          case "$GITHUB_REF_NAME" in v[0-9]*) export VERSION="${GITHUB_REF_NAME#v}" ;; esac
+          ./package.sh
+
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            build/Abrakabook.dmg build/Abrakabook.zip \
+            --title "Abrakabook $GITHUB_REF_NAME" --generate-notes
+
+      - name: Keep the build (manual runs)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Abrakabook
+          path: |
+            build/Abrakabook.dmg
+            build/Abrakabook.zip

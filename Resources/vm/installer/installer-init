@@ -1,0 +1,12 @@
+#!/bin/sh
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+/bin/busybox --install -s
+mount -t proc proc /proc; mount -t sysfs sysfs /sys; mount -t devtmpfs devtmpfs /dev
+depmod -a
+for m in virtio_net virtio_blk virtiofs; do modprobe $m; done
+ip link set lo up; ip link set eth0 up
+udhcpc -i eth0 -q -n >/dev/null 2>&1 && echo "[installer] network up: $(ip -4 addr show eth0 | grep -o 'inet [^ ]*')"
+mkdir -p /vm /out
+mount -t virtiofs vm /vm && mount -t virtiofs out /out && sh /vm/installer/install.sh
+echo "[installer] finished"
+poweroff -f
